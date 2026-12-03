@@ -647,112 +647,82 @@ def add_game(
     return view_Games(state)
 
 @route
-def individual_game(state: State, appid: int):
+def individual_game(state: State, appid: int) -> Page:
     """
-    Display one game's information and achievement progress.
-
-    If achievement definitions have not been loaded for this game,
-    they are requested from the backend and saved in the user's data.
+    Display information and achievements for one selected game.
 
     Args:
         state: Current website state.
         appid: Steam application ID of the selected game.
 
     Returns:
-        A page showing the selected game's progress and achievements.
+        A page displaying the selected game's information.
     """
-    selected = next(
-        (game for game in state.Games if game.appid == int(appid)),
-        None
-    )
-
-    if selected is None:
-        state.Message = "That game is not in your library."
-        return view_Games(state)
-
-    existing = [
-        achievement
-        for achievement in state.Achievements
-        if achievement.Game_name == selected.name
-    ]
-
-    # Retrieve achievements only when this game's list is not already saved.
-    if not existing:
-        try:
-            items = get_achievements_from_backend(selected.appid)
-
-            for item in items:
-                state.Achievements.append(
-                    Achievement(
-                        item.get("name") or "Unnamed achievement",
-                        selected.name,
-                        "Unspecified",
-                        item.get("description", ""),
-                        False,
-                        item.get("id", ""),
-                        item.get("icon", "")
-                    )
-                )
-
-            refresh_completed_game_count(state)
-            save_state(state)
-
-        except (
-            requests.exceptions.RequestException,
-            ValueError,
-            KeyError,
-            TypeError
-        ):
-            state.Message = (
-                "Could not load achievements from Steam. "
-                "Please try again later."
-            )
 
     page = page_start(
-        selected.name,
-        "Your achievement progress for this game."
+        "Game Details",
+        "View your progress and achievements."
     )
 
+    # Find the selected game in the user's library.
+    selected_game = None
+
+    for game in state.Games:
+        if game.appid == appid:
+            selected_game = game
+            break
+
+    # Return to the library if the game cannot be found.
+    if selected_game is None:
+        state.Message = "Game not found in your library."
+        return view_Games(state)
+
+    # Calculate the game's completion percentage.
     percentage = game_completion_percentage(
-        selected.name,
+        selected_game.name,
         state.Achievements
     )
 
     page.append(
         panel([
-            Paragraph(f"Completion: {percentage}%"),
-            Button(
-                "Edit achievement completion",
-                "edit_game_achievements",
-                appid=selected.appid
-            ),
-            Button("Back to my games", "view_Games")
-        ], "Game progress")
+            Paragraph(selected_game.name),
+            Paragraph(f"Steam App ID: {selected_game.appid}"),
+            Paragraph(f"Priority: {selected_game.priority}"),
+            Paragraph(f"Completion: {percentage}%")
+        ], "Game Information")
     )
 
-    for achievement in state.Achievements:
-        if achievement.Game_name == selected.name:
-            if achievement.Completed:
-                status = "Completed"
-            else:
-                status = "Not completed"
+    # Display achievements belonging to this game.
+    game_achievements = []
 
-            page.append(
-                panel([
-                    Paragraph(achievement.name),
-                    Paragraph(status),
-                    Paragraph(
-                        achievement.Description
-                        or "No description provided."
-                    )
-                ])
+    for achievement in state.Achievements:
+        if achievement.Game_name == selected_game.name:
+            status = (
+                "Completed"
+                if achievement.Completed
+                else "Not completed"
             )
 
-    if state.Message:
-        page.append(Paragraph(state.Message))
+            game_achievements.append(
+                Paragraph(f"{achievement.name} - {status}")
+            )
+
+    if game_achievements:
+        page.append(
+            panel(game_achievements, "Achievements")
+        )
+    else:
+        page.append(
+            Paragraph(
+                "No achievements have been loaded for this game yet."
+            )
+        )
+
+    page.append(
+        Button("Back to My Games", "view_Games")
+    )
 
     return Page(state, page)
-
 
 @route
 def edit_game_achievements(state: State, appid: int):
@@ -876,42 +846,36 @@ def save_achievement(
 
 
 @route
-def view_Games(state: State):
+def view_Games(state: State) -> Page:
     """
     Display all games saved in the user's library.
-
-    Games are sorted according to the preference saved in Settings.
-    Each game displays its priority, completion percentage, and
-    controls to open or remove it.
 
     Args:
         state: Current website state.
 
     Returns:
-        The user's sorted game library page.
+        A page displaying the user's saved games.
     """
-    games = list(state.Games)
 
-    if state.Sort_order == "Highest Priority":
-        games.sort(key=lambda game: game.priority, reverse=True)
+    page = page_start(
+        "My Games",
+        "View and manage your Steam game library."
+    )
 
-    elif state.Sort_order == "Lowest Priority":
-        games.sort(key=lambda game: game.priority)
+    # Display a message if one exists.
+    if state.Message:
+        page.append(Paragraph(state.Message))
 
-    else:
-        games.sort(key=lambda game: game.name.lower())
-
-    page = page_start("My Games", "Your saved Steam games.")
-
-    if not games:
+    # Tell the user when their library is empty.
+    if not state.Games:
         page.append(
-            panel([
-                Paragraph("No games yet."),
-                Button("Browse Steam", "library")
-            ])
+            Paragraph(
+                "Your library is empty. Visit Browse Steam to add games."
+            )
         )
 
-    for game in games:
+    # Display every game in the user's library.
+    for game in state.Games:
         percentage = game_completion_percentage(
             game.name,
             state.Achievements
@@ -920,26 +884,28 @@ def view_Games(state: State):
         page.append(
             panel([
                 Paragraph(game.name),
-                Paragraph(f"Priority: {game.priority}/5"),
+                Paragraph(f"Priority: {game.priority}"),
                 Paragraph(f"Completion: {percentage}%"),
+
                 Button(
                     "Open game",
                     "individual_game",
-                    appid=game.appid
+                    {"appid": game.appid}
                 ),
+
                 Button(
                     "Remove game",
                     "remove_game",
-                    appid=game.appid
+                    {"appid": game.appid}
                 )
-            ])
+            ], game.name)
         )
 
-    if state.Message:
-        page.append(Paragraph(state.Message))
+    page.append(
+        Button("Browse Steam games", "library")
+    )
 
     return Page(state, page)
-
 
 @route
 def remove_game(state: State, appid: int):
