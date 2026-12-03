@@ -612,7 +612,7 @@ def add_game(state: State, appid: int = 0, game_name: str = "", priority: int = 
     # Check that a valid game was selected.
     if appid <= 0 or not game_name.strip():
         state.Message = "Please select a valid game."
-        return Page(state, library_page(state))
+        return library(state)
 
     # Create the selected game.
     game = Game(
