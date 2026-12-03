@@ -652,7 +652,7 @@ def individual_game(state: State, appid: int) -> Page:
     Display information and achievements for one selected game.
 
     Retrieves achievement definitions from the Steam backend
-    if they have not already been loaded.
+    when they have not already been loaded.
 
     Args:
         state: Current website state.
@@ -681,14 +681,14 @@ def individual_game(state: State, appid: int) -> Page:
         state.Message = "Game not found in your library."
         return view_Games(state)
 
-    # Check whether achievements have already been loaded.
+    # Find achievements that are already stored.
     existing_achievements = [
         achievement
         for achievement in state.Achievements
         if achievement.Game_name == selected_game.name
     ]
 
-    # Request achievements from the backend if none are stored.
+    # Load achievements from Steam if they are not stored.
     if not existing_achievements:
         try:
             data = backend_get(
@@ -697,21 +697,42 @@ def individual_game(state: State, appid: int) -> Page:
 
             steam_achievements = data.get("achievements", [])
 
-            # Convert Steam achievement dictionaries into Achievement objects.
+            # Convert each Steam result into an Achievement object.
             for item in steam_achievements:
 
-                steam_name = item.get("name", "")
-
-                display_name = (
-                    item.get("displayName")
-                    or steam_name
-                    or "Unknown achievement"
+                # Get the internal Steam achievement identifier.
+                steam_name = (
+                    item.get("name")
+                    or item.get("apiname")
+                    or item.get("api_name")
+                    or ""
                 )
 
-                description = item.get("description", "")
+                # Get the achievement's readable title.
+                display_name = (
+                    item.get("displayName")
+                    or item.get("display_name")
+                    or item.get("localized_name")
+                    or item.get("title")
+                    or steam_name
+                    or "Unnamed Achievement"
+                )
 
-                icon = item.get("icon", "")
+                # Get the achievement description.
+                description = (
+                    item.get("description")
+                    or item.get("Description")
+                    or ""
+                )
 
+                # Get the achievement icon.
+                icon = (
+                    item.get("icon")
+                    or item.get("icon_url")
+                    or ""
+                )
+
+                # Create and store the achievement.
                 new_achievement = Achievement(
                     name=display_name,
                     Game_name=selected_game.name,
@@ -729,7 +750,7 @@ def individual_game(state: State, appid: int) -> Page:
 
             if not steam_achievements:
                 state.Message = (
-                    "Steam did not return any achievements for this game."
+                    "No achievements were returned for this game."
                 )
 
         except (
@@ -748,6 +769,7 @@ def individual_game(state: State, appid: int) -> Page:
         state.Achievements
     )
 
+    # Display the selected game's information.
     page.append(
         panel([
             Paragraph(selected_game.name),
@@ -757,7 +779,7 @@ def individual_game(state: State, appid: int) -> Page:
         ], "Game Information")
     )
 
-    # Display achievements belonging to this game.
+    # Collect achievements belonging to this game.
     game_achievements = []
 
     for achievement in state.Achievements:
@@ -769,21 +791,23 @@ def individual_game(state: State, appid: int) -> Page:
                 else "Not completed"
             )
 
+            # Display the title, description, and completion status.
             game_achievements.append(
-                Paragraph(
-                    f"{achievement.name} - {status}"
-                )
+                panel([
+                    Paragraph(achievement.name),
+                    Paragraph(achievement.Description),
+                    Paragraph(f"Status: {status}")
+                ], "Achievement")
             )
 
+    # Display the achievements or an appropriate message.
     if game_achievements:
         page.append(
             panel(game_achievements, "Achievements")
         )
     else:
         page.append(
-            Paragraph(
-                "No achievements are currently available."
-            )
+            Paragraph("No achievements are currently available.")
         )
 
     if state.Message:
