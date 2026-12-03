@@ -336,7 +336,7 @@ def Home(state: State):
     if state.Message:
         page.append(Paragraph(state.Message))
 
-    return Page(page)
+    return Page(state, page)
 
 
 @route
@@ -370,7 +370,7 @@ def Profile(state: State):
     if state.Message:
         page.append(Paragraph(state.Message))
 
-    return Page(page)
+    return Page(state, page)
 
 
 @route
@@ -449,7 +449,7 @@ def Settings(state: State):
     if state.Message:
         page.append(Paragraph(state.Message))
 
-    return Page(page)
+    return Page(state, page)
 
 
 @route
@@ -524,7 +524,7 @@ def library(state: State):
             ])
         )
 
-    return Page(page)
+    return Page(state, page)
 
 
 @route
@@ -731,7 +731,7 @@ def individual_game(state: State, appid: int):
     if state.Message:
         page.append(Paragraph(state.Message))
 
-    return Page(page)
+    return Page(state, page)
 
 
 @route
@@ -800,7 +800,7 @@ def edit_game_achievements(state: State, appid: int):
     if state.Message:
         page.append(Paragraph(state.Message))
 
-    return Page(page)
+    return Page(state, page)
 
 
 @route
@@ -918,7 +918,7 @@ def view_Games(state: State):
     if state.Message:
         page.append(Paragraph(state.Message))
 
-    return Page(page)
+    return Page(state, page)
 
 
 @route
@@ -1035,7 +1035,7 @@ def view_Achievements(state: State):
     if state.Message:
         page.append(Paragraph(state.Message))
 
-    return Page(page)
+    return Page(state, page)
 
 
 # Set the title shown for the website.
