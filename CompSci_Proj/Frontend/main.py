@@ -595,7 +595,12 @@ def search_games(
 
 
 @route
-def add_game(state: State, appid: int = 0, game_name: str = "", priority: int = 3) -> Page:
+def add_game(
+    state: State,
+    appid: int,
+    game_name: str,
+    priority: int = 3
+) -> Page:
     """
     Add a selected Steam game to the user's library.
 
@@ -603,32 +608,31 @@ def add_game(state: State, appid: int = 0, game_name: str = "", priority: int = 
         state: Current website state.
         appid: Steam application ID.
         game_name: Name of the selected game.
-        priority: User-selected game priority.
+        priority: Priority assigned to the game.
 
     Returns:
-        Updated library page.
+        The updated library page.
     """
 
-    # Check that a valid game was selected.
-    if appid <= 0 or not game_name.strip():
-        state.Message = "Please select a valid game."
-        return library(state)
-
-    # Create the selected game.
-    game = Game(
+    # Create a Game object from the selected Steam result.
+    new_game = Game(
         name=game_name,
-        appid=appid,
+        appid=int(appid),
         priority=int(priority)
     )
 
-    # Add the game if it is not already in the library.
-    if add_game_to_library(state, game):
-        state.Message = f"{game_name} was added to your library!"
-        save_state(state)
+    # Add the game to the user's library.
+    added = add_game_to_library(state, new_game)
+
+    if added:
+        state.Message = f"{game_name} was added to your games!"
     else:
         state.Message = f"{game_name} is already in your library."
 
-    return Page(state, library_page(state))
+    # Save the updated state.
+    save_state(state)
+
+    return library(state)
 
 @route
 def individual_game(state: State, appid: int):
