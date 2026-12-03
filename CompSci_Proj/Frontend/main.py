@@ -651,12 +651,16 @@ def individual_game(state: State, appid: int) -> Page:
     """
     Display information and achievements for one selected game.
 
+    Retrieves achievement definitions from the Steam backend
+    if they have not already been loaded.
+
     Args:
         state: Current website state.
         appid: Steam application ID of the selected game.
 
     Returns:
-        A page displaying the selected game's information.
+        A page displaying the selected game's information
+        and achievements.
     """
 
     page = page_start(
@@ -676,6 +680,67 @@ def individual_game(state: State, appid: int) -> Page:
     if selected_game is None:
         state.Message = "Game not found in your library."
         return view_Games(state)
+
+    # Check whether achievements have already been loaded.
+    existing_achievements = [
+        achievement
+        for achievement in state.Achievements
+        if achievement.Game_name == selected_game.name
+    ]
+
+    # Request achievements from the backend if none are stored.
+    if not existing_achievements:
+        try:
+            data = backend_get(
+                f"/games/{selected_game.appid}/achievements"
+            )
+
+            steam_achievements = data.get("achievements", [])
+
+            # Convert Steam achievement dictionaries into Achievement objects.
+            for item in steam_achievements:
+
+                steam_name = item.get("name", "")
+
+                display_name = (
+                    item.get("displayName")
+                    or steam_name
+                    or "Unknown achievement"
+                )
+
+                description = item.get("description", "")
+
+                icon = item.get("icon", "")
+
+                new_achievement = Achievement(
+                    name=display_name,
+                    Game_name=selected_game.name,
+                    achievement_type="Steam",
+                    Description=description,
+                    Completed=False,
+                    steam_name=steam_name,
+                    icon=icon
+                )
+
+                state.Achievements.append(new_achievement)
+
+            # Save the newly retrieved achievements.
+            save_state(state)
+
+            if not steam_achievements:
+                state.Message = (
+                    "Steam did not return any achievements for this game."
+                )
+
+        except (
+            requests.exceptions.RequestException,
+            ValueError,
+            TypeError
+        ):
+            state.Message = (
+                "Unable to load achievements from Steam. "
+                "Please try again."
+            )
 
     # Calculate the game's completion percentage.
     percentage = game_completion_percentage(
@@ -697,6 +762,7 @@ def individual_game(state: State, appid: int) -> Page:
 
     for achievement in state.Achievements:
         if achievement.Game_name == selected_game.name:
+
             status = (
                 "Completed"
                 if achievement.Completed
@@ -704,7 +770,9 @@ def individual_game(state: State, appid: int) -> Page:
             )
 
             game_achievements.append(
-                Paragraph(f"{achievement.name} - {status}")
+                Paragraph(
+                    f"{achievement.name} - {status}"
+                )
             )
 
     if game_achievements:
@@ -714,16 +782,18 @@ def individual_game(state: State, appid: int) -> Page:
     else:
         page.append(
             Paragraph(
-                "No achievements have been loaded for this game yet."
+                "No achievements are currently available."
             )
         )
+
+    if state.Message:
+        page.append(Paragraph(state.Message))
 
     page.append(
         Button("Back to My Games", "view_Games")
     )
 
     return Page(state, page)
-
 @route
 def edit_game_achievements(state: State, appid: int):
     """
