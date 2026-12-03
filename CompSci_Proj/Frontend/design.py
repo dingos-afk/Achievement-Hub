@@ -1,109 +1,110 @@
 """
-Achievement Hub Design Components
+Website Design Components for Achievement Hub
 
-This module contains reusable visual components for the
-Achievement Hub website.
-
-It provides functions for creating the website's navigation
-menu and standardized page headings. These functions help
-maintain a consistent layout across different website pages.
+This module contains reusable visual components used
+throughout the Achievement Hub website.
 
 Functions:
-- navigation(): Creates the main navigation menu.
-- page_heading(): Creates a page title and subtitle.
+- navigation(): Creates the navigation links displayed
+  on every website page.
+- page_start(): Creates the shared navigation and heading
+  for a website page.
+- panel(): Organizes related content inside a styled panel.
+
+These functions help keep the website's appearance
+consistent and reduce repeated code.
 """
 
 from drafter import *
 
-
 def navigation() -> list:
     """
-    Create the main navigation menu for Achievement Hub.
+    Create the navigation links displayed on every page.
 
-    This function creates a list of Drafter components that
-    display the website title and clickable links to the
-    different sections of the website.
-
-    The navigation menu is reused across multiple pages so
-    users can move between sections without returning to
-    the homepage.
+    Creates links to the main sections of Achievement Hub,
+    allowing users to move between pages.
 
     Returns:
-        list: A list of Drafter components containing:
-            - Header: Displays the Achievement Hub website name.
-            - Link: Creates clickable links to website routes.
-            - HorizontalRule: Separates the navigation menu
-              from the rest of the page.
+        list: A list of Drafter components containing the
+        website heading and navigation links.
     """
 
+    # Create the website heading and navigation links.
     return [
-        # Display the website name at the top of the menu.
         Header("ACHIEVEMENT HUB"),
 
-        # Create a link to the homepage.
-        Link("Home", "index"),
-
-        # Add a separator between navigation links.
-        " | ",
-
-        # Create a link to the user's profile.
-        Link("Profile", "Profile"),
-
-        " | ",
-
-        # Create a link to the website settings.
-        Link("Settings", "Settings"),
-
-        " | ",
-
-        # Create a link to the user's saved game library.
-        Link("My Library", "view_Games"),
-
-        " | ",
-
-        # Create a link to the Steam game search page.
-        Link("Browse Games", "library"),
-
-        " | ",
-
-        # Create a link to the user's achievement list.
-        Link("My Achievements", "view_Achievements"),
-
-        # Add a horizontal divider below the navigation menu.
-        HorizontalRule()
+        # Group the navigation links together.
+        Div([
+            Link("Home", "index"),
+            " | ",
+            Link("My Profile", "Profile"),
+            " | ",
+            Link("Settings", "Settings"),
+            " | ",
+            Link("My Games", "view_Games"),
+            " | ",
+            Link("Browse Steam", "library"),
+            " | ",
+            Link("Achievements", "view_Achievements")
+        ], Class="navigation")
     ]
 
 
-def page_heading(title: str, subtitle: str) -> list:
+def page_start(title: str, subtitle: str = "") -> list:
     """
-    Create a standardized heading for a website page.
+    Create the shared beginning of a website page.
 
-    This function displays a large page title followed by
-    a subtitle explaining the purpose of that page.
-
-    It also adds a horizontal divider underneath the heading
-    to visually separate it from the page's main content.
+    Adds the navigation bar, page title, and optional
+    subtitle to the beginning of a page.
 
     Args:
         title (str): The main heading displayed on the page.
-        subtitle (str): A short description displayed below
-        the main heading.
+        subtitle (str): Additional information displayed
+        underneath the heading. Defaults to an empty string.
 
     Returns:
-        list: A list of Drafter components containing:
-            - Header: Displays the page title.
-            - str: Displays the subtitle.
-            - HorizontalRule: Separates the heading from
-              the remaining page content.
+        list: A list of Drafter components that can be
+        extended with the page's remaining content.
     """
 
-    return [
-        # Display the page title as a level-one heading.
-        Header(title, 1),
+    # Begin with the shared navigation components.
+    parts = navigation()
 
-        # Display the subtitle underneath the title.
-        subtitle,
+    # Add the page title and optional subtitle.
+    parts.append(
+        Div([
+            Header(title, 1),
+            Paragraph(subtitle) if subtitle else ""
+        ], Class="page-heading")
+    )
 
-        # Add a divider below the heading.
-        HorizontalRule()
-    ]
+    return parts
+
+def panel(content: list, heading: str = ""):
+    """
+    Place related website content inside a styled panel.
+
+    Creates a visual container around related information.
+    An optional heading can be included at the top.
+
+    Args:
+        content (list): Drafter components or text displayed
+        inside the panel.
+        heading (str): Optional heading for the panel.
+
+    Returns:
+        A Drafter Div component containing the panel content.
+    """
+
+    # Create an empty list for the panel's components.
+    children = []
+
+    # Add a heading if one was provided.
+    if heading:
+        children.append(Header(heading, 2))
+
+    # Add the remaining content to the panel.
+    children.extend(content)
+
+    # Return the completed panel.
+    return Div(children, Class="panel")
