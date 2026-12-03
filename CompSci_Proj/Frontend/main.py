@@ -260,7 +260,7 @@ def get_achievements_from_backend(appid: int) -> list[dict]:
 
 
 @route
-def index(state: State):
+def index(state: State) -> Page:
     """
     Display the website's homepage and load saved information.
 
