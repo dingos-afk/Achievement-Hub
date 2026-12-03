@@ -1,26 +1,36 @@
 """
-Data models and small logic helpers for Achievement Hub.
+Data Models and Helper Functions for Achievement Hub
 
-This module defines the dataclasses used to represent games, achievements,
-and application state. It also contains helper functions for calculating
-game completion percentages, updating completed-game totals, and adding
-games to a user's library.
+This module contains the dataclasses and helper functions
+used to manage the user's game library, achievements,
+and website state.
+
+Classes:
+- Game: Stores information about a video game.
+- Achievement: Stores information about a game achievement.
+- State: Stores information shared between website pages.
+
+Functions:
+- game_completion_percentage(): Calculates the completion
+  percentage for a specific game.
+- refresh_completed_game_count(): Updates the number of
+  fully completed games.
+- add_game_to_library(): Adds a game to the user's library
+  if it has not already been added.
 """
 
-# Import tools for creating dataclasses and default list values.
 from dataclasses import dataclass, field
-
 
 @dataclass
 class Game:
     """
-    Store information about a game saved in a user's library.
+    Store information about a video game in the user's library.
 
     Attributes:
-        name: The title of the game.
-        appid: The unique Steam Application ID for the game.
-        image: The URL of the game's image.
-        priority: The user's priority rating for the game.
+        name (str): The display name of the game.
+        appid (int): The unique Steam application ID.
+        image (str): The URL of the game's thumbnail image.
+        priority (int): The user's priority rating for the game.
     """
 
     name: str
@@ -28,48 +38,45 @@ class Game:
     image: str = ""
     priority: int = 3
 
-
 @dataclass
 class Achievement:
     """
-    Store information about an achievement and its completion status.
+    Store information about an individual game achievement.
 
     Attributes:
-        name: The display name of the achievement.
-        Game_name: The name of the game associated with the achievement.
-        achievement_type: The category or type of achievement.
-        Description: A description of what the achievement represents.
-        Completed: Whether the user has completed the achievement.
-        steam_name: The original achievement name provided by Steam.
-        icon: The URL of the achievement's image.
+        name (str): The display name of the achievement.
+        Game_name (str): The game associated with the achievement.
+        achievement_type (str): The category of the achievement.
+        Description (str): A description of the achievement.
+        Completed (bool): Whether the user completed it.
+        steam_name (str): The internal Steam achievement identifier.
+        icon (str): The URL of the achievement's icon.
     """
 
     name: str
     Game_name: str
-    achievement_type: str
-    Description: str
-    Completed: bool
+    achievement_type: str = "Unspecified"
+    Description: str = ""
+    Completed: bool = False
     steam_name: str = ""
     icon: str = ""
-
 
 @dataclass
 class State:
     """
-    Store information shared between Achievement Hub routes.
+    Store information shared between the website's pages.
 
     Attributes:
-        Username: The user's displayed username.
-        Games: The games saved in the user's library.
-        Achievements: The achievements associated with saved games.
-        Total_completed_games: The number of games with all known
-            achievements completed.
-        Profile_description: The user's profile description.
-        Consoles_played: A list of gaming consoles the user plays.
-        Sort_order: The selected order for displaying games.
-        Search_results: Games returned from a Steam search.
-        Search_priority: The priority assigned to a newly selected game.
-        Message: A message displayed to the user by the application.
+        Username (str): The user's display name.
+        Games (list[Game]): Games saved in the user's library.
+        Achievements (list[Achievement]): Saved achievements.
+        Total_completed_games (int): Number of fully completed games.
+        Profile_description (str): The user's profile description.
+        Consoles_played (list[str]): Consoles used by the user.
+        Sort_order (str): The selected game sorting preference.
+        Search_results (list[dict]): Results returned by Steam search.
+        Search_priority (int): Priority assigned to newly added games.
+        Message (str): A message displayed to the user.
     """
 
     Username: str
@@ -83,107 +90,107 @@ class State:
     Search_priority: int = 3
     Message: str = ""
 
-
 def game_completion_percentage(
     game_name: str,
     achievements: list[Achievement]
 ) -> int:
     """
-    Calculate the percentage of a game's achievements completed.
+    Calculate the percentage of completed achievements for a game.
 
-    First, the function filters the achievement list to include only
-    achievements belonging to the requested game. It then counts how many
-    of those achievements are completed and calculates the percentage.
+    Searches through the achievement list and counts how many
+    achievements belong to the specified game. It then calculates
+    the percentage that have been marked as completed.
 
     Args:
-        game_name: The name of the game being checked.
-        achievements: The list of achievement objects to examine.
+        game_name (str): The name of the game being checked.
+        achievements (list[Achievement]): All saved achievements.
 
     Returns:
-        The whole-number completion percentage.
-        Returns 0 if the game has no achievements.
+        int: The whole-number completion percentage.
+        Returns 0 if the game has no recorded achievements.
     """
 
-    # Keep only achievements belonging to the requested game.
-    game_achievements = [
-        achievement for achievement in achievements
+    # Find every achievement associated with the selected game.
+    selected = [
+        achievement
+        for achievement in achievements
         if achievement.Game_name == game_name
     ]
 
-    # Avoid dividing by zero when no achievements exist.
-    if not game_achievements:
+    # Prevent division by zero when no achievements exist.
+    if not selected:
         return 0
 
-    # Count the achievements marked as completed.
+    # Count the achievements that have been completed.
     completed = sum(
-        1 for achievement in game_achievements
-        if achievement.Completed
+        achievement.Completed
+        for achievement in selected
     )
 
-    # Divide completed achievements by the total and convert to a percentage.
-    return round(completed / len(game_achievements) * 100)
-
+    # Calculate and return the completion percentage.
+    return round(completed / len(selected) * 100)
 
 def refresh_completed_game_count(state: State) -> None:
     """
-    Recalculate the number of fully completed games in the user's library.
+    Recalculate the number of fully completed games.
 
-    A game counts as completed when it has at least one achievement and
-    every achievement associated with that game is marked as completed.
+    A game counts as completed when it has at least one
+    recorded achievement and every recorded achievement
+    has been marked as completed.
 
     Args:
-        state: The application's current State object.
+        state (State): The current website state.
 
     Returns:
-        None. Updates state.Total_completed_games directly.
+        None: Updates Total_completed_games directly.
     """
+    # Start the completed game counter at zero.
+    count = 0
 
-    # Start the completed-game count at zero.
-    total = 0
-
-    # Examine every game saved in the user's library.
+    # Examine every game in the user's library.
     for game in state.Games:
 
-        # Find all achievements associated with the current game.
-        game_achievements = [
-            achievement for achievement in state.Achievements
+        # Find the achievements belonging to the current game.
+        selected = [
+            achievement
+            for achievement in state.Achievements
             if achievement.Game_name == game.name
         ]
 
-        # Count the game only if it has achievements and all are completed.
-        if game_achievements and all(
-            achievement.Completed for achievement in game_achievements
+        # Check that achievements exist and all are completed.
+        if selected and all(
+            achievement.Completed for achievement in selected
         ):
-            total += 1
+            count += 1
 
-    # Save the updated total in the application State.
-    state.Total_completed_games = total
-
+    # Update the total stored in the website state.
+    state.Total_completed_games = count
 
 def add_game_to_library(state: State, game: Game) -> bool:
     """
     Add a game to the user's library if it is not already saved.
 
-    The function checks Steam App IDs to prevent duplicate games.
-    If the game is already present, nothing is added.
+    Uses the Steam App ID to determine whether a game
+    already exists. This prevents duplicate games from
+    being added to the library.
 
     Args:
-        state: The application's current State object.
-        game: The Game object that the user wants to add.
+        state (State): The current website state.
+        game (Game): The game that the user wants to add.
 
     Returns:
-        True if the game was successfully added.
-        False if a game with the same Steam App ID already exists.
+        bool: True if the game was successfully added.
+        False if the game already exists in the library.
     """
 
-    # Check every game currently saved in the user's library.
+    # Check every saved game for a matching Steam App ID.
     for saved_game in state.Games:
 
-        # Steam App IDs uniquely identify games.
+        # Prevent the same game from being added twice.
         if saved_game.appid == game.appid:
             return False
 
-    # Add the game when no matching App ID was found.
+    # Add the game if no duplicate was found.
     state.Games.append(game)
 
     return True
