@@ -485,9 +485,6 @@ def library(state: State) -> Page:
     """
     Display the Steam game search page.
 
-    Allows users to search Steam and add selected games
-    to their personal game library.
-
     Args:
         state: Current website state.
 
@@ -500,7 +497,7 @@ def library(state: State) -> Page:
         "Search Steam's store and add games to your library."
     )
 
-    # Create the Steam search form.
+    # Display the Steam search form.
     page.append(
         panel([
             "Game name",
@@ -511,18 +508,16 @@ def library(state: State) -> Page:
         ], "Find a game")
     )
 
-    # Display messages about searching or adding games.
+    # Display messages to the user.
     if state.Message:
         page.append(Paragraph(state.Message))
 
-    # Display every game returned by the Steam search.
+    # Display each game returned by Steam.
     for game in state.Search_results:
 
         game_name = game.get("name", "Unknown game")
         game_appid = game.get("appid")
-        game_image = game.get("image", "")
 
-        # Display the game and its Add button.
         page.append(
             panel([
                 Paragraph(game_name),
@@ -530,15 +525,16 @@ def library(state: State) -> Page:
                 Button(
                     "Add to my games",
                     "add_game",
-                    appid=game_appid,
-                    game_name=game_name,
-                    priority=state.Search_priority
+                    arguments={
+                        "appid": int(game_appid),
+                        "game_name": game_name
+                    }
                 )
             ], game_name)
         )
 
-    # Return the page while preserving application state.
     return Page(state, page)
+    
 @route
 def search_games(
     state: State,
