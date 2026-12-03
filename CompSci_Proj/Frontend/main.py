@@ -526,13 +526,12 @@ def library(state: State):
 
     return Page(state, page)
 
-
 @route
 def search_games(
     state: State,
     search_name: str = "",
     priority: int = 3
-):
+) -> Page:
     """
     Search Steam for games matching the entered name.
 
@@ -547,23 +546,35 @@ def search_games(
     Returns:
         The Steam search page with results or an error message.
     """
+
+    # Remove unnecessary spaces from the search.
     name = (search_name or "").strip()
 
+    # Make sure the user entered a search term.
     if not name:
         state.Message = "Enter a game name before searching."
         return library(state)
 
+    # Limit the search length.
     if len(name) > 100:
         state.Message = "Please keep the search under 100 characters."
         return library(state)
 
     try:
+        # Request matching games from the backend.
         data = backend_get("/games/search", {"name": name})
+
+        # Store the returned games in the application state.
         state.Search_results = data.get("games", [])
+
+        # Keep priority between 1 and 5.
         state.Search_priority = max(1, min(5, int(priority)))
 
+        # Display the appropriate search message.
         if state.Search_results:
-            state.Message = f"Found {len(state.Search_results)} result(s)."
+            state.Message = (
+                f"Found {len(state.Search_results)} result(s)."
+            )
         else:
             state.Message = "No matching games were found."
 
@@ -572,12 +583,14 @@ def search_games(
         ValueError,
         TypeError
     ):
+        # Clear results if the backend request fails.
         state.Search_results = []
         state.Message = (
             "Steam search is temporarily unavailable. "
             "Please try again."
         )
 
+    # Return the updated library page and preserve state.
     return library(state)
 
 
