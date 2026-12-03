@@ -1,3 +1,4 @@
+
 name: Deploy Achievement Hub
 
 on:
@@ -10,9 +11,14 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -30,20 +36,23 @@ jobs:
           .venv/bin/python -m drafter main.py \
             --compile \
             --output-directory ../../_site \
-            --production
+            --production \
+            --additional-paths models.py \
+            --additional-paths design.py \
+            --additional-paths styles.css
 
-          cp models.py ../../_site/models.py
-          cp design.py ../../_site/design.py
-          cp styles.css ../../_site/styles.css
+          touch ../../_site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: ./_site
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+
     environment:
       name: github-pages
+
     steps:
       - uses: actions/deploy-pages@v4
