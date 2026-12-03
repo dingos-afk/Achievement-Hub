@@ -512,11 +512,10 @@ def library(state: State) -> Page:
     if state.Message:
         page.append(Paragraph(state.Message))
 
-    # Display each game returned by Steam.
-    for game in state.Search_results:
+        # Display each game returned by Steam.
+    for index, game in enumerate(state.Search_results):
 
         game_name = game.get("name", "Unknown game")
-        game_appid = game.get("appid")
 
         page.append(
             panel([
@@ -525,14 +524,11 @@ def library(state: State) -> Page:
                 Button(
                     "Add to my games",
                     "add_game",
-                    arguments={
-                        "appid": int(game_appid),
-                        "game_name": game_name
-                    }
+                    {"game_index": index}
                 )
             ], game_name)
         )
-
+        
     return Page(state, page)
     
 @route
@@ -606,27 +602,34 @@ def search_games(
 @route
 def add_game(
     state: State,
-    appid: int,
-    game_name: str,
+    game_index: int,
     priority: int = 3
 ) -> Page:
     """
-    Add a selected Steam game to the user's library.
+    Add a selected Steam search result to the user's library.
 
     Args:
         state: Current website state.
-        appid: Steam application ID.
-        game_name: Name of the selected game.
+        game_index: Position of the selected game in search results.
         priority: Priority assigned to the game.
 
     Returns:
         The updated library page.
     """
 
-    # Create a Game object from the selected Steam result.
+    # Make sure the selected result exists.
+    if game_index < 0 or game_index >= len(state.Search_results):
+        state.Message = "Unable to find the selected game."
+        return library(state)
+
+    # Retrieve the selected Steam game.
+    selected_game = state.Search_results[game_index]
+
+    # Create a Game object.
     new_game = Game(
-        name=game_name,
-        appid=int(appid),
+        name=selected_game["name"],
+        appid=int(selected_game["appid"]),
+        image=selected_game.get("image", ""),
         priority=int(priority)
     )
 
@@ -634,14 +637,14 @@ def add_game(
     added = add_game_to_library(state, new_game)
 
     if added:
-        state.Message = f"{game_name} was added to your games!"
+        state.Message = f"{new_game.name} was added successfully!"
     else:
-        state.Message = f"{game_name} is already in your library."
+        state.Message = f"{new_game.name} is already in your library."
 
-    # Save the updated state.
+    # Save the updated data.
     save_state(state)
 
-    return library(state)
+    return view_Games(state)
 
 @route
 def individual_game(state: State, appid: int):
