@@ -22,63 +22,54 @@ load_dotenv()
 # Retrieve the Steam API key without hardcoding it.
 STEAM_API_KEY = os.getenv("STEAM_API_KEY")
 
+
 def get_game_achievements(appid: int) -> list[dict]:
     """
-    Retrieve the achievements available for a Steam game.
-
-    This function uses the Steam GetSchemaForGame API endpoint to
-    retrieve the achievement names, descriptions, and icons.
+    Retrieve achievement names, descriptions, and icons from Steam.
 
     Args:
-        appid: The unique Steam application ID for the game.
+        appid: Steam App ID of the selected game.
 
     Returns:
-        A list of dictionaries containing achievement information.
-        Returns an empty list if the request fails or no achievements
-        are available.
+        list[dict]: Achievement information from Steam.
+        Returns an empty list if the request fails.
     """
-    # Check whether the Steam API key is available.
+    # Check whether the API key is available.
     if not STEAM_API_KEY:
-        print("Error: Steam API key was not found.")
+        print("Error: Steam API key is missing.")
         return []
 
-    # Build the URL for the Steam achievement schema request.
     url = "https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/"
 
-    # Provide the API key and game ID as request parameters.
     params = {
         "key": STEAM_API_KEY,
-        "appid": appid
+        "appid": appid,
+        "l": "english"
     }
 
     try:
-        # Send the request to Steam.
+        # Request the game's achievement information from Steam.
         response = requests.get(url, params=params, timeout=15)
-
-        # Check whether Steam returned a successful response.
         response.raise_for_status()
 
         # Convert the response into a Python dictionary.
         data = response.json()
 
-        # Access the game information in the response.
+        # Navigate through Steam's response to find achievements.
         game_data = data.get("game", {})
+        available_stats = game_data.get("availableGameStats", {})
+        achievements = available_stats.get("achievements", [])
 
-        # Retrieve the achievement list.
-        achievements = game_data.get("availableGameStats", {}).get(
-            "achievements", []
-        )
-
-        # Create a cleaned list containing the information needed
-        # by Achievement Hub.
         results = []
 
-        for achievement in achievements:
+        # Extract the information needed by Achievement Hub.
+        for item in achievements:
             results.append({
-                "name": achievement.get("displayName", "Unnamed Achievement"),
-                "description": achievement.get("description", ""),
-                "icon": achievement.get("icon", ""),
-                "hidden": achievement.get("hidden", 0)
+                "name": item.get("name", ""),
+                "displayName": item.get("displayName", ""),
+                "description": item.get("description", ""),
+                "icon": item.get("icon", ""),
+                "icongray": item.get("icongray", "")
             })
 
         return results
@@ -92,6 +83,7 @@ def get_game_achievements(appid: int) -> list[dict]:
         # Handle unexpected or invalid response data.
         print(f"Error processing Steam achievement data: {error}")
         return []
+
 
 def search_steam_games(game_name: str) -> list[dict]:
     """
